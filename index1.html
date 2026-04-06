@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Crowdfunding DApp</title>
+  <script src="https://cdn.jsdelivr.net/npm/web3@1.10.0/dist/web3.min.js"></script>
+</head>
+<body>
+  <h1>🚀 Crowdfunding DApp</h1>
+
+  <!-- Connect Wallet -->
+  <button onclick="connectMetaMask()">Connect MetaMask</button>
+  <p id="account">Account: Not connected</p>
+
+  <!-- Contract Balance -->
+  <h3>Contract Balance</h3>
+  <button onclick="getBalance()">Check Balance</button>
+  <p id="balance">0 ETH</p>
+
+  <!-- Contribute -->
+  <h3>Contribute</h3>
+  <input type="number" id="amount" placeholder="Amount in ETH" step="0.01" min="0">
+  <button onclick="contribute()">Contribute</button>
+
+  <!-- Refund + Withdraw -->
+  <h3>Actions</h3>
+  <button onclick="refund()">Refund</button>
+  <button onclick="withdraw()">Withdraw (Owner Only)</button>
+
+  <script>
+    let web3;
+    let contract;
+
+    // ⚠ Replace with YOUR contract address from Ganache
+    const contractAddress = "0x21C667d1c3dc741f2A940C240f9Df9190F76cA03";
+
+    // ✅ Correct ABI (must match your Solidity contract exactly!)
+    const contractABI = [
+      {
+        "inputs": [
+          { "internalType": "uint256", "name": "_target", "type": "uint256" },
+          { "internalType": "uint256", "name": "_deadline", "type": "uint256" }
+        ],
+        "stateMutability": "nonpayable",
+        "type": "constructor"
+      },
+      {
+        "inputs": [],
+        "name": "sendEth",
+        "outputs": [],
+        "stateMutability": "payable",
+        "type": "function"
+      },
+      {
+        "inputs": [],
+        "name": "refund",
+        "outputs": [],
+        "stateMutability": "nonpayable",
+        "type": "function"
+      },
+      {
+        "inputs": [],
+        "name": "withdraw",
+        "outputs": [],
+        "stateMutability": "nonpayable",
+        "type": "function"
+      },
+      {
+        "inputs": [],
+        "name": "getContractBalance",
+        "outputs": [{ "internalType": "uint256", "name": "", "type": "uint256" }],
+        "stateMutability": "view",
+        "type": "function"
+      },
+      {
+        "inputs": [],
+        "name": "owner",
+        "outputs": [{ "internalType": "address", "name": "", "type": "address" }],
+        "stateMutability": "view",
+        "type": "function"
+      }
+    ];
+
+    // Connect MetaMask
+    async function connectMetaMask() {
+      if (window.ethereum) {
+        web3 = new Web3(window.ethereum);
+        await window.ethereum.request({ method: "eth_requestAccounts" });
+        const accounts = await web3.eth.getAccounts();
+        document.getElementById("account").innerText = "Account: " + accounts[0];
+        contract = new web3.eth.Contract(contractABI, contractAddress);
+      } else {
+        alert("MetaMask not found!");
+      }
+    }
+
+    // Get Contract Balance
+    async function getBalance() {
+      try {
+        const balance = await contract.methods.getContractBalance().call();
+        document.getElementById("balance").innerText =
+          web3.utils.fromWei(balance, "ether") + " ETH";
+      } catch (err) {
+        console.error(err);
+        alert("Failed to fetch balance");
+      }
+    }
+
+    // Contribute ETH
+    async function contribute() {
+      const accounts = await web3.eth.getAccounts();
+      let amount = document.getElementById("amount").value;
+
+      if (!amount || isNaN(amount) || Number(amount) <= 0) {
+        alert("Please enter a valid amount in ETH");
+        return;
+      }
+
+      try {
+        await contract.methods.sendEth().send({
+          from: accounts[0],
+          value: web3.utils.toWei(amount.toString(), "ether")
+        });
+        alert("Contribution successful!");
+      } catch (err) {
+        console.error(err);
+        alert("Contribution failed: " + err.message);
+      }
+    }
+
+    // Refund
+    async function refund() {
+      try {
+        const accounts = await web3.eth.getAccounts();
+        await contract.methods.refund().send({ from: accounts[0] });
+        alert("Refund successful!");
+      } catch (err) {
+        console.error(err);
+        alert("Refund failed: " + err.message);
+      }
+    }
+
+    // Withdraw (only owner)
+    async function withdraw() {
+      try {
+        const accounts = await web3.eth.getAccounts();
+        await contract.methods.withdraw().send({ from: accounts[0] });
+        alert("Withdraw successful!");
+      } catch (err) {
+        console.error(err);
+        alert("Withdraw failed: " + err.message);
+      }
+    }
+  </script>
+</body>
+</html>
